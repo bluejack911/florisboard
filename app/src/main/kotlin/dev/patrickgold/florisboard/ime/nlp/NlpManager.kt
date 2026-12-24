@@ -43,6 +43,7 @@ import org.florisboard.lib.kotlin.guardedByLock
 import org.florisboard.lib.kotlin.collectLatestIn
 import org.k3lp.runtime.K3Content
 import org.k3lp.runtime.K3TextRange
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.properties.Delegates
 
@@ -132,7 +133,10 @@ class NlpManager(context: Context) {
     private suspend fun getSuggestionProvider(subtype: Subtype): SuggestionProvider {
         // Route Simplified/Traditional Chinese subtypes to the bundled Xiaohe provider.
         // English and all other locales retain their configured provider unchanged.
-        if (subtype.primaryLocale.languageTag().startsWith("zh", ignoreCase = true)) {
+        val isChineseSubtype = subtype.primaryLocale.languageTag().startsWith("zh", ignoreCase = true)
+        val isDefaultChineseDeviceLocale =
+            subtype.id == Subtype.DEFAULT.id && Locale.getDefault().language.equals("zh", ignoreCase = true)
+        if (isChineseSubtype || isDefaultChineseDeviceLocale) {
             return flypyLanguageProvider
         }
         return providers.withLock { it[subtype.nlpProviders.suggestion] }?.provider as? SuggestionProvider
