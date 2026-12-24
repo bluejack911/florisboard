@@ -106,8 +106,10 @@ configure<ApplicationExtension> {
         }
 
         create("beta") {
-            applicationIdSuffix = ".beta"
+            // Keep the official .beta installation untouched; the Flypy build installs side-by-side.
+            applicationIdSuffix = ".flypy"
             versionNameSuffix = projectVersionNameSuffix
+            signingConfig = signingConfigs.getByName("debug")
 
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             isMinifyEnabled = true
