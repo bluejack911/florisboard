@@ -25,6 +25,7 @@ import dev.patrickgold.florisboard.ime.clipboard.provider.ClipboardItem
 import dev.patrickgold.florisboard.ime.clipboard.provider.ItemType
 import dev.patrickgold.florisboard.ime.core.Subtype
 import dev.patrickgold.florisboard.ime.media.emoji.EmojiSuggestionProvider
+import dev.patrickgold.florisboard.ime.nlp.han.FlypyLanguageProvider
 import dev.patrickgold.florisboard.ime.nlp.latin.LatinLanguageProvider
 import dev.patrickgold.florisboard.inferFlorisApplication
 import dev.patrickgold.florisboard.lib.util.NetworkUtils
@@ -60,6 +61,7 @@ class NlpManager(context: Context) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val clipboardSuggestionProvider = ClipboardSuggestionProvider(context)
     private val emojiSuggestionProvider = EmojiSuggestionProvider(context)
+    private val flypyLanguageProvider = FlypyLanguageProvider()
     private val providers = guardedByLock {
         mapOf(
             LatinLanguageProvider.ProviderId to ProviderInstanceWrapper(LatinLanguageProvider(context)),
@@ -129,6 +131,11 @@ class NlpManager(context: Context) {
     }
 
     private suspend fun getSuggestionProvider(subtype: Subtype): SuggestionProvider {
+        // Route Simplified/Traditional Chinese subtypes to the bundled Xiaohe provider.
+        // English and all other locales retain their configured provider unchanged.
+        if (subtype.primaryLocale.languageTag().startsWith("zh", ignoreCase = true)) {
+            return flypyLanguageProvider
+        }
         return providers.withLock { it[subtype.nlpProviders.suggestion] }?.provider as? SuggestionProvider
             ?: FallbackNlpProvider
     }
@@ -179,7 +186,8 @@ class NlpManager(context: Context) {
 
     fun providerForcesSuggestionOn(subtype: Subtype): Boolean {
         // Using a cache because I have no idea how fast the runBlocking is
-        return providersForceSuggestionOn.getOrPut(subtype.nlpProviders.suggestion) {
+        val cacheKey = "${subtype.primaryLocale.languageTag()}:${subtype.nlpProviders.suggestion}"
+        return providersForceSuggestionOn.getOrPut(cacheKey) {
             runBlocking {
                 getSuggestionProvider(subtype).forcesSuggestionOn
             }
